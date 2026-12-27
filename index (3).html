@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>IC-o51 Ботік</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0a2f5c">
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script>(function(){try{var p=localStorage.getItem('theme_pref')||'auto';var w=window.Telegram&&Telegram.WebApp;var t=p==='auto'?((w&&w.colorScheme)||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')):p;document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+    <div id="authLockScreen" style="display:none; position:fixed; inset:0; z-index:9999; background:var(--bg); flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:20px;">
+    <div class="lock-hero"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
+    <h2 style="margin:0 0 8px;">Доступ обмежено</h2>
+    <p style="color:var(--hint); font-size:14px; max-width:280px;">
+        Цей застосунок доступний тільки студентам групи. Зверніться до адміністратора для верифікації.
+    </p>
+</div>
+
+<div id="pcLoginScreen" style="display:none; position:fixed; inset:0; z-index:10000; background:var(--bg); flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:20px;">
+    <div class="lock-hero"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
+    <h2 style="margin:0 0 8px;color:var(--ink);">Вхід на ПК</h2>
+    <p style="color:var(--hint);font-size:14px;max-width:300px;margin-bottom:14px;">Відкрийте міні-апп у Telegram → Профіль → Налаштування → «Вхід на ПК», згенеруйте код і введіть його тут.</p>
+    <input id="pcCodeInput" maxlength="9" placeholder="XXXX-XXXX" autocomplete="off"
+        style="width:220px;padding:12px;font-size:20px;text-align:center;letter-spacing:3px;text-transform:uppercase;margin-bottom:10px;">
+    <button onclick="pcLogin()" style="width:220px;background:var(--btn);color:#fff;padding:12px;border:none;border-radius:var(--r);font-weight:700;cursor:pointer;">Увійти</button>
+    <div id="pcLoginError" style="color:var(--red);font-size:13px;margin-top:10px;min-height:18px;"></div>
+</div>
+
+<!-- ========== ВКЛАДКА: ЗАВДАННЯ ========== -->
+<div class="tab-page active" id="tab-home">
+    <div class="header" id="mainHeader">
+        <div id="headerBadges" class="header-badges"></div>
+        <h3 id="userName">Привіт!</h3>
+        
+<div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px;">
+            <p id="headerSubtitle" style="margin: 0; font-size: 13px; color: rgba(255,255,255,0.8);">Завантаження...</p>
+            <div class="user-title" id="userTitleBadge" style="display:none; margin: 0;"></div>
+        </div>
+        
+        <div class="doc-meta" id="docMeta"></div>
+    </div>
+
+    <div class="stats-card" id="statsCard" style="display:none;">
+        <div class="stats-row">
+            <span id="streakBadge" class="badge">🔥 ...</span>
+            <span id="levelBadge" class="badge badge-blue">🚀 Студент</span>
+            <span id="rankBadge" class="badge badge-blue">🏆 ...</span>
+        </div>
+        <div class="progress-wrapper" id="progressWrapper">
+            <div class="progress-text" id="progressText">Мій прогрес: 0%</div>
+            <div class="progress-track"><div class="progress-fill" id="progressBar"></div></div>
+        </div>
+        <div id="analyticsText" class="analytics-text"></div>
+    </div>
+
+    <div id="liveWidget" class="live-widget" style="cursor:pointer;" onclick="openNewsFromWidget()">
+        <div style="display:flex;align-items:center;flex:1;min-width:0;">
+            <div class="live-pulse"></div>
+            <div style="min-width:0;">
+                <div style="font-size:10px;color:var(--green);font-weight:600;">📢 ОГОЛОШЕННЯ</div>
+                <div id="liveSubject" style="font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+                <div id="liveText" style="font-size:11px;color:var(--hint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;"></div>
+            </div>
+        </div>
+        <div style="font-size:18px;color:var(--hint);flex-shrink:0;margin-left:8px;">›</div>
+    </div>
+
+    <div class="filters-container" id="filtersBlock" style="display:none;">
+        <button class="filter-btn active" onclick="applyFilter('all',this)">Всі</button>
+        <button class="filter-btn" onclick="applyFilter('overdue',this)">Борги</button>
+        <button class="filter-btn" onclick="applyFilter('soon',this)">Горять</button>
+        <button class="filter-btn" onclick="applyFilter('mine',this)">Мої</button>
+    </div>
+
+    <div id="activeTaskList">
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+    </div>
+
+    <details class="completed-section" id="completedSection" style="display:none;">
+        <summary>
+            <span>Виконані завдання</span>
+            <span id="completedCount" style="background:var(--btn);color:#fff;padding:2px 8px;border-radius:8px;font-size:11px;">0</span>
+        </summary>
+        <div id="completedTaskList" class="completed-container"></div>
+    </details>
+</div>
+
+<!-- ========== ВКЛАДКА: РОЗКЛАД ========== -->
+<div class="tab-page" id="tab-schedule">
+    <div class="tab-header"><span>📅 Розклад</span></div>
+    <div class="admin-tabs" style="margin-bottom:12px;">
+        <button class="filter-btn active" id="btnWeek1" onclick="renderWeek(1)">1 Тиждень</button>
+        <button class="filter-btn" id="btnWeek2" onclick="renderWeek(2)">2 Тиждень</button>
+    </div>
+    <div id="scheduleContainer">
+        <div style="text-align:center;padding:20px;color:var(--hint);font-size:13px;">⏳ Завантаження розкладу...</div>
+    </div>
+</div>
+
+<!-- ========== ВКЛАДКА: НОВИНИ ========== -->
+<div class="tab-page" id="tab-news">
+    <div class="tab-header"><span>📰 Новини</span></div>
+    <div id="newsList">
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+    </div>
+</div>
+<!-- ========== ВКЛАДКА: ДОВІДКА ========== -->
+<div class="tab-page" id="tab-library">
+    <div class="tab-header"><span>📚 Довідка</span></div>
+    <details class="lib-folder"><summary>📐 Вища математика</summary><div class="lib-links"><a href="https://drive.google.com/drive/folders/1EWe-KTgdz8-_dlxHkYS8rE67x4Ead0bH?usp=sharing" class="lib-link">📁 Матеріали (Drive)</a></div><div class="lib-links"><a href="https://drive.google.com/drive/folders/1-23dkVNqF_iwxF7kTcWTt5NKgGtHpatl?usp=drive_link" class="lib-link">Оцінки</a></div></details>
+   <!-- <details class="lib-folder"><summary>💻 Програмування</summary><div class="lib-links"><a href="" class="lib-link">📘 Класрум (IC-51)</a></div></details> -->
+    <details class="lib-folder"><summary>⛑️ Цивільний захист</summary><div class="lib-links"><a href="https://do.ipo.kpi.ua/enrol/index.php?id=8207" class="lib-link">Мудл</a></div></details>
+    <details class="lib-folder"><summary>🇬🇧 Англійська мова</summary><div class="lib-links"><a href="https://classroom.google.com/c/ODI2MTA2MDgwMzYz?cjc=kfhtpymv" class="lib-link">📘 Класрум (Англ)</a></div></details>
+    <details class="lib-folder"><summary>🧘 Вступ до філософії</summary><div class="lib-links"><a href="https://docs.google.com/forms/d/e/1FAIpQLSc3T-EWSMd65mb7e-J_0dafCtXAMCkeEE1y7ZZASBjr-sjQ5Q/viewform" class="lib-link">Форма для курс</a></div></details>
+    <details class="lib-folder"><summary>🧘‍♂️ Соціальна психологія</summary><div class="lib-links"><a href="https://classroom.google.com/c/MTUyMzUxMzAwODky?cjc=f2eqmij" class="lib-link">📘 Класрум (f2eqmij – код курсу)</a></div> <div class="lib-links"><a href="https://psy.kpi.ua/wp-content/uploads/2020/12/Syllabus_Soc_Psy_denna-26-27.pdf" class="lib-link">📘 Силабус </a></div></details>
+    <details class="lib-folder"><summary>😮‍💨 Психологія конфлікту</summary><div class="lib-links"><a href="https://classroom.google.com/c/ODc1NTE5MjY1ODQw?cjc=oxufmnlh" class="lib-link">📘 Класрум </a></div> <div class="lib-links"><a href="https://chat.whatsapp.com/DF2HMWbmDqxLMAdLOKmP28" class="lib-link">Чат групи</a></div></details>
+    <details class="lib-folder"><summary>💸 Основи підприємницької діяльності</summary><div class="lib-links"><a href="https://classroom.google.com/c/Nzc1MTM1MDk0NjQ5?cjc=svrhyknj" class="lib-link">📘 Класрум </a></div></details>
+    <details class="lib-folder"><summary>🏛️ Захист персональних даних: стандарти ЄС</summary><div class="lib-links"><a href="https://classroom.google.com/c/ODc2NDcyODMyNDM1?cjc=bqmvzdts" class="lib-link">📘 Класрум</a></div></details>
+    <details class="lib-folder"><summary>🔫 Історія розвитку військової техніки</summary><div class="lib-links"><a href="" class="lib-link">📘 Класрум</a></div></details>
+</div>
+    
+<!-- ========== ВКЛАДКА: ПРОФІЛЬ ========== -->
+<div class="tab-page" id="tab-profile">
+    
+   <!-- Шапка профілю -->
+   <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 15px; background: var(--sec); border-radius: 14px; margin-bottom: 12px;">
+      <div style="display: flex; align-items: center; gap: 12px;">
+            <div class="avatar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-4.5"/><path d="M22 9v6"/></svg></div>
+            <div style="display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 6px;">
+                <h3 id="profileFullName" style="font-size: 16px; margin: 0; font-weight: 600; line-height: 1;">Студент</h3>
+                <div class="user-title" id="profileActiveTitle" style="margin: 0; padding: 3px 8px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; line-height: 1.2;">Студент 🤓</div>
+            </div>
+        </div>
+        <div class="coin-balance" id="profileCoinBalance" style="margin: 0; font-size: 12px; padding: 5px 10px;">💰 0</div>
+    </div>
+
+
+    <!-- Навігація всередині профілю -->
+    <div class="admin-tabs">
+        <button class="filter-btn active" id="subTabTasksBtn" onclick="switchProfileTab('localTasks')">📝 Мої</button>
+        <button class="filter-btn" id="subTabSettingsBtn" onclick="switchProfileTab('settings')">⚙️ Налашт</button>
+        <!-- ВИМКНЕНО: <button class="filter-btn" id="subTabFlightBtn" onclick="switchProfileTab('flight')">🛫 План</button> -->
+         <!-- <button class="filter-btn" id="subTabShopBtn" onclick="switchProfileTab('shop')">🏷️ Магаз</button>-->
+        <button class="filter-btn" id="subTabQueueBtn" onclick="switchProfileTab('queue')">🙋‍♂️ Черга</button>
+    </div>
+
+    <!-- 1. РОЗДІЛ: ЛОКАЛЬНІ ЗАВДАННЯ -->
+    <div id="profileLocalTasksSection">
+        <div style="background:var(--sec);padding:15px;border-radius:14px;margin-bottom:15px;">
+            <div style="font-size:14px;font-weight:600;margin-bottom:12px;">➕ Додати особисте завдання</div>
+            <input type="text" id="myTaskSubject" placeholder="Категорія (напр. Побут, Курсова)"
+                style="width:100%;padding:11px;margin-bottom:8px;border-radius:10px;border:1px solid rgba(0,0,0,0.1);font-family:inherit;outline:none;font-size:13px;background:var(--bg);color:var(--text);">
+            <input type="text" id="myTaskTitle" placeholder="Назва завдання"
+                style="width:100%;padding:11px;margin-bottom:8px;border-radius:10px;border:1px solid rgba(0,0,0,0.1);font-family:inherit;outline:none;font-size:13px;background:var(--bg);color:var(--text);">
+            <input type="date" id="myTaskDate"
+                style="width:100%;padding:11px;margin-bottom:12px;border-radius:10px;border:1px solid rgba(0,0,0,0.1);font-family:inherit;outline:none;font-size:13px;background:var(--bg);color:var(--text);">
+            <button onclick="addPersonalTask()"
+                style="width:100%;background:var(--btn);color:white;padding:12px;border-radius:10px;border:none;font-weight:600;cursor:pointer;font-size:13px;">
+                ✅ Додати собі
+            </button>
+        </div>
+        <div style="font-size:12px;font-weight:600;color:var(--hint);margin-bottom:8px;text-transform:uppercase;">
+            Мої локальні завдання:
+        </div>
+        <div id="myPersonalTasksList">
+            <div style="text-align:center;padding:15px;color:var(--hint);font-size:12px;">Тут будуть твої особисті завдання 📋</div>
+        </div>
+    </div>
+
+    <!-- РОЗДІЛ: НАЛАШТУВАННЯ -->
+    <div id="profileSettingsSection" style="display:none;">
+        
+        <div style="font-size:12px;font-weight:600;color:var(--hint);margin-bottom:8px;text-transform:uppercase;">Зовнішній вигляд:</div>
+        
+        <div class="theme-switch" style="margin-bottom:20px;">
+            <span>Тема</span>
+            <div class="seg">
+                <button id="thAuto" onclick="setThemePref('auto')">Авто</button>
+                <button id="thLight" onclick="setThemePref('light')">Світла</button>
+                <button id="thDark" onclick="setThemePref('dark')">Темна</button>
+            </div>
+            </div>
+            <div id="pcAccessBlock" style="margin-top:20px;">
+    <div style="font-size:12px;font-weight:600;color:var(--hint);margin-bottom:8px;text-transform:uppercase;">Вхід на ПК:</div>
+    <div style="background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;">
+        <div style="font-size:11px;color:var(--hint);margin-bottom:10px;">Код діє 5 хвилин і працює один раз. ⚠️ Нікому його не передавайте!</div>
+        <div id="pcCodeBox" style="display:none;font-size:26px;font-weight:800;letter-spacing:4px;text-align:center;color:var(--ink);margin-bottom:10px;"></div>
+        <a id="magicLinkBtn" href="#" target="_blank" style="display:none; width:100%; background:var(--green); color:#fff; padding:11px; border:none; border-radius:var(--r); font-weight:600; cursor:pointer; text-align:center; text-decoration:none; margin-bottom:10px; box-sizing:border-box;">📱 Відкрити застосунок у браузері</a>
+        <button onclick="pcGenerateCode()" style="width:100%;background:var(--btn);color:#fff;padding:11px;border:none;border-radius:var(--r);font-weight:600;cursor:pointer;">💻 Згенерувати код</button>
+        <div id="pcSessionsList" style="margin-top:12px;"></div>
+        <button onclick="pcRevokeAll()" style="width:100%;margin-top:8px;background:var(--err-bg);color:var(--red);padding:10px;border:none;border-radius:var(--r);font-weight:600;cursor:pointer;font-size:12px;">🚫 Вийти на всіх ПК</button>
+    </div>
+</div>
+        
+
+        <div style="font-size:12px;font-weight:600;color:var(--hint);margin-bottom:8px;text-transform:uppercase;">Функції бота та застосунку:</div>
+
+        <!-- Налаштування: Віджет -->
+        <div style="display: flex; align-items: center; justify-content: space-between; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 14px; margin-bottom: 8px;">
+            <div>
+                <div style="font-size: 13px; font-weight: 600;">Віджет завдань у боті</div>
+                <div style="font-size: 11px; color: var(--hint); margin-top:2px;">Автооновлювані таски над клавіатурою</div>
+            </div>
+            <div class="seg">
+                <button id="wgOn" class="active" onclick="updateUserSetting('widget', true)">Вкл</button>
+                <button id="wgOff" onclick="updateUserSetting('widget', false)">Викл</button>
+            </div>
+        </div>
+
+        <!-- Налаштування: Сирена -->
+        <div style="display: flex; align-items: center; justify-content: space-between; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 14px; margin-bottom: 8px;">
+            <div>
+                <div style="font-size: 13px; font-weight: 600;">Сирена боргів 🚨</div>
+                <div style="font-size: 11px; color: var(--hint); margin-top:2px;">Червоний екран, якщо >7 боргів</div>
+            </div>
+            <div class="seg">
+                <button id="panicOn" class="active" onclick="updateUserSetting('panic', true)">Вкл</button>
+                <button id="panicOff" onclick="updateUserSetting('panic', false)">Викл</button>
+            </div>
+        </div>
+        
+        <!-- Налаштування: Анімації -->
+        <div style="display: flex; align-items: center; justify-content: space-between; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 14px; margin-bottom: 8px;">
+            <div>
+                <div style="font-size: 13px; font-weight: 600;">Анімації 🎉</div>
+                <div style="font-size: 11px; color: var(--hint); margin-top:2px;">Печатки та ефекти (вимкни, якщо лагає)</div>
+            </div>
+            <div class="seg">
+                <button id="animOn" class="active" onclick="updateUserSetting('animations', true)">Вкл</button>
+                <button id="animOff" onclick="updateUserSetting('animations', false)">Викл</button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- 🛫 РОЗДІЛ: ПОЛІТНИЙ ПЛАН (ТИМЧАСОВО ВИМКНЕНО — розкоментуй разом із JS-блоком нижче)
+    <div id="profileFlightPlanSection" style="display:none;">
+        <div style="background:var(--sec);padding:15px;border-radius:14px;margin-bottom:15px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                <div style="font-size:14px;font-weight:600;">🛫 Політний план на тиждень</div>
+                <div style="font-size:11px;color:var(--gold);font-weight:600;" id="flightMedalsCount">🎖️ 0</div>
+            </div>
+            <div style="font-size:11px;color:var(--hint);line-height:1.4;">
+                Подай маршрут — які завдання встигнеш здати за 7 днів. Один пункт можна позначити як "запасний аеродром" на випадок форс-мажору. Виконаєш повністю — бонус монет і медаль. Провалиш — диспетчер забере паливо (монети) 🪙.
+            </div>
+        </div>
+
+        <div id="flightNoActive">
+            <div style="font-size:12px;font-weight:600;color:var(--hint);margin-bottom:8px;text-transform:uppercase;">Обери маршрут (2–5 завдань):</div>
+            <div id="flightTaskPicker" style="background:var(--bg);border-radius:12px;padding:8px;margin-bottom:10px;"></div>
+
+            <div style="font-size:12px;font-weight:600;color:var(--hint);margin-bottom:8px;text-transform:uppercase;">Запасний аеродром (опційно):</div>
+            <select id="flightBackupSelect" style="width:100%;padding:11px;margin-bottom:12px;border-radius:10px;border:1px solid rgba(0,0,0,0.1);font-family:inherit;outline:none;font-size:13px;background:var(--bg);color:var(--text);">
+                <option value="">— без резерву —</option>
+            </select>
+
+            <button onclick="submitFlightPlan()" style="width:100%;background:var(--btn);color:white;padding:12px;border-radius:10px;border:none;font-weight:600;cursor:pointer;font-size:13px;">
+                🛫 Подати план польоту
+            </button>
+        </div>
+
+        <div id="flightActive" style="display:none;">
+            <div style="background:linear-gradient(135deg, rgba(36, 129, 204, 0.1), rgba(67, 160, 71, 0.05)); border:1px solid rgba(36, 129, 204, 0.2); padding:15px; border-radius:14px; margin-bottom:12px;">
+                <div style="font-size:11px;font-weight:700;color:var(--btn);text-transform:uppercase;margin-bottom:6px;">Борт у польоті ✈️</div>
+                <div id="flightProgressText" style="font-size:14px;font-weight:600;margin-bottom:8px;">0/0 виконано</div>
+                <div style="background:rgba(0,0,0,0.08);border-radius:8px;height:8px;overflow:hidden;margin-bottom:8px;">
+                    <div id="flightProgressBar" style="height:100%;width:0%;background:var(--btn);transition:width .3s;"></div>
+                </div>
+                <div id="flightEta" style="font-size:11px;color:var(--hint);"></div>
+            </div>
+            <div id="flightMainList" style="margin-bottom:12px;"></div>
+            <button onclick="cancelFlightPlan()" style="width:100%;background:rgba(229,57,53,0.1);color:var(--red);padding:10px;border-radius:10px;border:none;font-weight:600;cursor:pointer;font-size:12px;">
+                ✖️ Скасувати виліт
+            </button>
+        </div>
+
+        <div style="font-size:12px;font-weight:600;color:var(--hint);margin:16px 0 8px;text-transform:uppercase;">📼 Чорна скринька (історія)</div>
+        <div id="flightHistoryList">
+            <div style="text-align:center;padding:15px;color:var(--hint);font-size:12px;">Тут з'явиться історія твоїх польотів 🗂️</div>
+        </div>
+    </div>
+    END ПОЛІТНИЙ ПЛАН -->
+
+    <!-- 2. РОЗДІЛ: МАГАЗИН (перенесено зі старого tab-shop) -->
+    <div id="profileShopSection" style="display:none;">
+        <div class="bonus-card">
+            <div>
+                <div style="font-size:15px;font-weight:600;margin-bottom:4px;">Щоденний бонус 🎁</div>
+                <div style="font-size:13px;font-weight:600;color:var(--gold);" id="streakDisplay">🔥 Вогник: 0 днів</div>
+                <div style="font-size:11px;color:var(--hint);margin-top:2px;">+5 🪙 за кожен день підряд!</div>
+            </div>
+            <button class="bonus-btn" id="claimBonusBtn" onclick="claimDailyBonus()">Забрати</button>
+        </div>
+        <div id="titlesList"></div>
+    </div>
+    <!-- 4. РОЗДІЛ: ЧЕРГА -->
+    <div id="profileQueueSection" style="display:none;">
+        <div id="queueInactiveState" style="text-align:center;padding:30px;color:var(--hint);font-size:13px;">
+            <div style="font-size:30px;margin-bottom:10px;">☕</div>
+            Наразі загальних практичних занять немає.<br>Черга відкриється автоматично за 8 годин до пари.
+        </div>
+        
+        <div id="queueActiveState" style="display:none;">
+            <div style="background:linear-gradient(135deg, rgba(36, 129, 204, 0.1), rgba(67, 160, 71, 0.05)); border: 1px solid rgba(36, 129, 204, 0.2); padding:15px; border-radius:14px; margin-bottom:15px; text-align:center;">
+                <div style="font-size:11px; font-weight:700; color:var(--btn); text-transform:uppercase; margin-bottom:4px;">Поточна практика:</div>
+                <div id="queueSubjectName" style="font-size:14px; font-weight:600; color:var(--text); margin-bottom:12px;">Вища математика</div>
+                <button id="queueActionBtn" onclick="toggleQueue()" style="width:100%;background:var(--btn);color:white;padding:12px;border-radius:10px;border:none;font-weight:600;cursor:pointer;font-size:13px;">
+                    Встати в чергу
+                </button>
+            </div>
+            
+            <div style="font-size:12px;font-weight:600;color:var(--hint);margin-bottom:8px;text-transform:uppercase;">Список черги:</div>
+            <div id="queueListContainer" style="background:var(--sec); border-radius:12px; padding:8px;"></div>
+        </div>
+    </div>
+     </div>
+
+<!-- ========== ВКЛАДКА: ЧІЛ / КАЗИНО (тимчасово прихована) ==========
+<div class="tab-page" id="tab-chill">
+    <div class="tab-header">
+        <span style="color:#fff;">🎮 Зона Відпочинку</span>
+        <div class="casino-balance" id="chillCoinBalance">💰 0</div>
+    </div>
+    <div class="casino-card" id="casinoContainer">
+        <div class="casino-title">🎰 КОЛЯДКИ </div>
+        <div class="casino-spins" id="spinDisplay">Спінів зроблено: 0</div>
+        <div class="casino-desc">Крути за 50 🪙.<br>Вигравай ексклюзивні скіни та джекпоти!</div>
+        <button class="casino-btn" onclick="openLootbox()">КРУТИТИ ЗА 50 🪙</button>
+        <div class="drop-rates">
+            <h4>📊 Ймовірності виграшу:</h4>
+            <div><span>Пусто 💨</span><span class="rate">31.5%</span></div>
+            <div><span>Втішний (+10) 🍬</span><span class="rate">20%</span></div>
+            <div><span>Окуп (+50) 💸</span><span class="rate">18%</span></div>
+            <div><span>Плюс (+80) 🤑</span><span class="rate">15%</span></div>
+            <div><span>Базовий Скін 👕</span><span class="rate">10%</span></div>
+            <div><span>ДЖЕКПОТ (+200) 💎</span><span class="rate">4%</span></div>
+            <div><span>ЛЕГЕНДА 🦸‍♂️</span><span class="rate">1.5%</span></div>
+        </div>
+    </div>
+</div>
+========== -->
+<!-- Порожній контейнер щоб id="tab-chill" існував для JS -->
+<div class="tab-page" id="tab-chill" style="display:none;"></div>
+
+<!-- ========== ВКЛАДКА: АДМІН ========== -->
+<div class="tab-page" id="tab-admin" style="display:none;">
+    <div class="tab-header"><span>👑 Панель Адміна</span></div>
+    <div class="admin-tabs">
+        <button class="filter-btn active" id="tabTasksBtn" onclick="switchAdminTab('tasks')">Завдання</button>
+        <button class="filter-btn" id="tabAnnouncementsBtn" onclick="switchAdminTab('announcements')">Новини</button>
+        <button class="filter-btn" id="tabRollcallBtn" onclick="switchAdminTab('rollcall')">Журнал</button>
+        <button class="filter-btn" id="tabPrefectBtn" onclick="switchAdminTab('prefect')">Зведення</button>
+        <button class="filter-btn" id="tabSemesterBtn" onclick="switchAdminTab('semester')">Семестр</button>
+    </div>
+    
+    <!-- УПРАВЛІННЯ ЗАВДАННЯМИ -->
+    <div id="adminTasksSection" style="display:block;">
+        <div style="background:var(--sec);padding:15px;border-radius:14px;margin-bottom:15px;">
+            <div style="font-size:14px;font-weight:600;margin-bottom:12px;">➕ Додати нове завдання</div>
+            <select id="newTaskSubject"
+                style="width:100%;padding:11px;margin-bottom:8px;border-radius:10px;border:1px solid rgba(0,0,0,0.1);font-family:inherit;outline:none;font-size:13px;background:var(--bg);color:var(--text);">
+                <option value="" disabled selected>Обери предмет...</option>
+                <option value="Бази даних">Бази даних</option>
+                <option value="РСОІ">РСОІ</option>
+                <option value="Теорія ймовірностей">Теорія ймовірностей</option>
+                <option value="Вища математика">Вища математика</option>
+                <option value="Права і свободи">Права і свободи</option>
+                <option value="Англійська мова">Англійська мова</option>
+                <option value="Вступ до філософії">Вступ до філософії</option>
+                <option value="Цивільний захист">Цивільний захист</option>
+            </select>
+            <input type="text" id="newTaskTitle" placeholder="Назва (напр. Лаба №1)"
+                style="width:100%;padding:11px;margin-bottom:8px;border-radius:10px;border:1px solid rgba(0,0,0,0.1);font-family:inherit;outline:none;font-size:13px;background:var(--bg);color:var(--text);">
+            <div style="display:flex;gap:8px;margin-bottom:12px;">
+                <input type="date" id="newTaskDate"
+                    style="flex:2;padding:11px;border-radius:10px;border:1px solid rgba(0,0,0,0.1);font-family:inherit;outline:none;font-size:13px;background:var(--bg);color:var(--text);">
+                <input type="time" id="newTaskTime" value="23:59"
+                    style="flex:1;padding:11px;border-radius:10px;border:1px solid rgba(0,0,0,0.1);font-family:inherit;outline:none;font-size:13px;background:var(--bg);color:var(--text);">
+            </div>
+            <textarea id="newTaskChecklist" placeholder="Чек-лист (необов'язково) — по одному пункту на рядок, напр.:&#10;Зробити структуру БД&#10;Заповнити тестові дані&#10;Написати звіт"
+                style="width:100%;padding:11px;margin-bottom:12px;border-radius:10px;border:1px solid rgba(0,0,0,0.1);font-family:inherit;outline:none;font-size:13px;background:var(--bg);color:var(--text);resize:vertical;min-height:70px;"></textarea>
+            <button onclick="addNewTask()"
+                style="width:100%;background:var(--green);color:white;padding:12px;border-radius:10px;border:none;font-weight:600;cursor:pointer;font-size:13px;">
+                ✅ Додати завдання всім
+            </button>
+        </div>
+        <div style="font-size:12px;font-weight:600;color:var(--hint);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px;">
+            Поточні завдання:
+        </div>
+        <div id="adminTasksList"></div>
+    </div>
+
+    <!-- УПРАВЛІННЯ ОГОЛОШЕННЯМИ -->
+    <div id="adminAnnouncementsSection" style="display:none;">
+        <div style="background:var(--sec);padding:15px;border-radius:14px;margin-bottom:15px;">
+            <div style="font-size:14px;font-weight:600;margin-bottom:12px;">📢 Додати оголошення</div>
+            <input type="text" id="newAnnTitle" placeholder="Заголовок оголошення"
+                style="width:100%;padding:11px;margin-bottom:8px;border-radius:10px;border:1px solid rgba(0,0,0,0.1);font-family:inherit;outline:none;font-size:13px;background:var(--bg);color:var(--text);">
+            <textarea id="newAnnText" placeholder="Текст оголошення"
+                style="width:100%;padding:11px;margin-bottom:8px;border-radius:10px;border:1px solid rgba(0,0,0,0.1);font-family:inherit;outline:none;font-size:13px;background:var(--bg);color:var(--text);resize:vertical;min-height:90px;"></textarea>
+            <div style="font-size:11px;color:var(--hint);margin-bottom:4px;">📅 Дата події (початок)</div>
+            <input type="date" id="newAnnStarts"
+                style="width:100%;padding:11px;margin-bottom:8px;border-radius:10px;border:1px solid rgba(0,0,0,0.1);font-family:inherit;outline:none;font-size:13px;background:var(--bg);color:var(--text);">
+            <div style="font-size:11px;color:var(--hint);margin-bottom:4px;">📅 Дата події (кінець)</div>
+            <div style="display:flex;gap:8px;margin-bottom:12px;">
+                <input type="date" id="newAnnExpires"
+                    style="flex:1;padding:11px;border-radius:10px;border:1px solid rgba(0,0,0,0.1);font-family:inherit;outline:none;font-size:13px;background:var(--bg);color:var(--text);">
+                <input type="time" id="newAnnExpiresTime" value="23:59"
+                    style="width:100px;padding:11px;border-radius:10px;border:1px solid rgba(0,0,0,0.1);font-family:inherit;outline:none;font-size:13px;background:var(--bg);color:var(--text);">
+            </div>
+            <button onclick="addAnnouncement()"
+                style="width:100%;background:var(--btn);color:white;padding:12px;border-radius:10px;border:none;font-weight:600;cursor:pointer;font-size:13px;">
+                📢 Опублікувати оголошення
+            </button>
+        </div>
+        <div style="font-size:12px;font-weight:600;color:var(--hint);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px;">
+            Поточні оголошення:
+        </div>
+        <div id="adminAnnouncementsList"></div>
+    </div>
+     <!-- ЖУРНАЛ ВІДВІДУВАНОСТІ -->
+   <div id="adminRollcallSection" style="display:none;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+            <span id="journalNumber" style="font-size:12px;font-weight:600;color:var(--hint);">Поточний журнал: …</span>
+            <button class="filter-btn" style="flex:0 0 auto;" onclick="startNewJournal()">📒 Новий журнал</button>
+        </div>
+        <select id="subjectSelect" class="admin-select"></select>
+        <div id="rollcallList"></div>
+        <button class="save-btn" onclick="saveAttendance()">💾 ЗБЕРЕГТИ В ЖУРНАЛ</button>
+    </div>
+
+    <!-- КІНЕЦЬ СЕМЕСТРУ ТА ПРЕДМЕТИ -->
+    <div id="adminSemesterSection" style="display:none;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;margin-bottom:15px;">
+            <div>
+                <div style="font-size:13px;font-weight:600;">Кінець семестру 🎓</div>
+                <div style="font-size:11px;color:var(--hint);margin-top:2px;">Вимикає бота для студентів і розсилки в основну групу. Адміни працюють як завжди.</div>
+            </div>
+            <div class="seg">
+                <button id="semOn" onclick="setSemesterEnded(true)">Вкл</button>
+                <button id="semOff" class="active" onclick="setSemesterEnded(false)">Викл</button>
+            </div>
+        </div>
+
+        <div style="background:var(--sec);padding:15px;border-radius:14px;margin-bottom:15px;">
+            <div style="font-size:14px;font-weight:600;margin-bottom:12px;">📚 Предмети</div>
+            <input type="text" id="newSubjectName" maxlength="80" placeholder="Назва нового предмета"
+                style="width:100%;padding:11px;margin-bottom:8px;border-radius:10px;border:1px solid rgba(0,0,0,0.1);font-family:inherit;outline:none;font-size:13px;background:var(--bg);color:var(--text);">
+            <button onclick="addSubject()"
+                style="width:100%;background:var(--btn);color:white;padding:12px;border-radius:10px;border:none;font-weight:600;cursor:pointer;font-size:13px;margin-bottom:10px;">
+                ➕ Додати предмет
+            </button>
+            <div id="subjectsList"></div>
+        </div>
+    </div>
+
+    <!-- ОПЕРАТИВНЕ ЗВЕДЕННЯ ПО БОРГАХ -->
+    <div id="adminPrefectSection" style="display:none;">
+        <div style="background:var(--sec);padding:15px;border-radius:14px;margin-bottom:15px;">
+            <div style="font-size:14px;font-weight:600;margin-bottom:8px;">🗓 Оперативне зведення</div>
+            <div style="font-size:12px;color:var(--hint);margin-bottom:12px;">
+                Автоматично йде в тему "Старости" щопонеділка й щоп'ятниці о 08:00. Тут — попередній перегляд і ручне надсилання.
+            </div>
+            <div id="prefectReportPreview" style="font-size:13px;line-height:1.5;background:var(--bg);border-radius:10px;padding:12px;margin-bottom:12px;white-space:pre-wrap;">Завантаження...</div>
+            <button onclick="sendPrefectReportNow()"
+                style="width:100%;background:var(--btn);color:white;padding:12px;border-radius:10px;border:none;font-weight:600;cursor:pointer;font-size:13px;">
+                📤 Надіслати старостам зараз
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ========== НИЖНЄ МЕНЮ ========== -->
+<div class="bottom-nav">
+    <button class="nav-item active" id="navHome"    onclick="switchTab('home',    this)"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="M8.5 12h7M8.5 16h5"/></svg></span>Завдання</button>
+    <button class="nav-item" id="navSchedule" onclick="switchTab('schedule', this)"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg></span>Розклад</button>
+    <button class="nav-item"        id="navNews"    onclick="switchTab('news',    this)"><span class="nav-icon-wrap"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M7.5 9h6M7.5 12.5h6M7.5 16h4"/></svg></span><span class="news-badge" id="newsBadge" style="display:none;"></span></span>Новини</button>
+    <button class="nav-item"        id="navLib"     onclick="switchTab('library', this)"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z"/><path d="M12 6v13.5"/></svg></span>Довідка</button>
+   <button class="nav-item" id="navProfile" onclick="switchTab('profile', this)"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.5-6 8-6s8 2 8 6"/></svg></span>Профіль</button>
+    <button class="nav-item"        id="navAdmin"   onclick="switchTab('admin',   this)" style="display:none;"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.2 8.5-7 10-3.8-1.5-7-5-7-10V6z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg></span>Адмін</button>
+</div>
+
+<!-- ========== ПОПАП ПІДТВЕРДЖЕННЯ ========== -->
+<div class="overlay-confirm" id="confirmOverlay">
+    <div class="confirm-box">
+        <div class="confirm-text" id="confirmText">Ти виконав це завдання?</div>
+        <div class="confirm-btns">
+            <button class="btn-no"  onclick="closeConfirm()">Ні</button>
+            <button class="btn-yes" id="confirmYesBtn">Так, готово!</button>
+        </div>
+    </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="app.js?v=2"></script>
+</body>
+</html>
